@@ -34,6 +34,7 @@ from urllib.parse import quote_plus
 
 from typing import Any, Dict, List, Optional, Tuple, Set, Union
 import hashlib
+import hmac
 
 # Add parent directory to path for local modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -405,7 +406,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -3671,14 +3672,17 @@ async def mcp_get_memory_overview(request: dict):
 
 
 @app.post("/mcp/process_memory")
-async def mcp_process_memory(request: dict):
+async def mcp_process_memory(request: Request):
     """MCP Tool: Unified CRUD for long-term memory (read/add/update/delete)."""
+    if err := _require_state_api_key(request):
+        return err
     try:
         from server import game_tools
 
-        action = request.get("action", "")
-        entries = request.get("entries", [])
-        reasoning = request.get("reasoning", "")
+        body = await request.json()
+        action = body.get("action", "")
+        entries = body.get("entries", [])
+        reasoning = body.get("reasoning", "")
         result = game_tools.process_memory_direct(action, entries, reasoning)
 
         if action in ("add", "update", "delete") and result.get("success"):
@@ -3709,14 +3713,17 @@ async def mcp_get_skill_overview(request: dict):
 
 
 @app.post("/mcp/process_skill")
-async def mcp_process_skill(request: dict):
+async def mcp_process_skill(request: Request):
     """MCP Tool: Unified CRUD for skill library (read/add/update/delete)."""
+    if err := _require_state_api_key(request):
+        return err
     try:
         from server import game_tools
 
-        action = request.get("action", "")
-        entries = request.get("entries", [])
-        reasoning = request.get("reasoning", "")
+        body = await request.json()
+        action = body.get("action", "")
+        entries = body.get("entries", [])
+        reasoning = body.get("reasoning", "")
         result = game_tools.process_skill_direct(action, entries, reasoning)
 
         if action in ("add", "update", "delete") and result.get("success"):
@@ -3747,14 +3754,17 @@ async def mcp_get_subagent_overview(request: dict):
 
 
 @app.post("/mcp/process_subagent")
-async def mcp_process_subagent(request: dict):
+async def mcp_process_subagent(request: Request):
     """MCP Tool: Unified CRUD for subagent registry (read/add/update/delete)."""
+    if err := _require_state_api_key(request):
+        return err
     try:
         from server import game_tools
 
-        action = request.get("action", "")
-        entries = request.get("entries", [])
-        reasoning = request.get("reasoning", "")
+        body = await request.json()
+        action = body.get("action", "")
+        entries = body.get("entries", [])
+        reasoning = body.get("reasoning", "")
         result = game_tools.process_subagent_direct(action, entries, reasoning)
 
         if action in ("add", "update", "delete") and result.get("success"):
@@ -4333,7 +4343,8 @@ def _require_state_api_key(request: Request) -> Optional[JSONResponse]:
     key = os.environ.get("POKEMON_STATE_API_KEY")
     if not key:
         return None
-    if request.headers.get("X-Internal-API-Key") != key:
+    provided = request.headers.get("X-Internal-API-Key")
+    if not provided or not hmac.compare_digest(provided, key):
         logger.warning("Rejected state endpoint call: missing or invalid X-Internal-API-Key")
         return JSONResponse(status_code=403, content={"error": "Forbidden: state API protected"})
     return None
