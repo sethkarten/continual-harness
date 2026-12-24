@@ -148,7 +148,11 @@ class MCPToolAdapter:
             # Use longer timeout for initial MCP calls that may need to load data from disk
             # (memory, porymap data, etc.)
             timeout = 90  # Increased from 30 to handle startup initialization
-            response = requests.post(url, json=arguments, timeout=timeout)
+            headers = {}
+            api_key = os.environ.get("POKEMON_STATE_API_KEY")
+            if api_key:
+                headers["X-Internal-API-Key"] = api_key
+            response = requests.post(url, json=arguments, headers=headers or None, timeout=timeout)
             response.raise_for_status()
 
             result = response.json()
@@ -488,7 +492,6 @@ class PokeAgent:
                 "max": max, "sum": sum, "enumerate": enumerate, "zip": zip,
                 "sorted": sorted, "reversed": reversed, "isinstance": isinstance,
                 "map": map, "filter": filter, "any": any, "all": all,
-                "__import__": __import__,
                 "True": True, "False": False, "None": None,
             },
             "random": random,
@@ -583,7 +586,6 @@ class PokeAgent:
                 "max": max, "sum": sum, "enumerate": enumerate, "zip": zip,
                 "sorted": sorted, "reversed": reversed, "isinstance": isinstance,
                 "map": map, "filter": filter, "any": any, "all": all,
-                "__import__": __import__,
                 "True": True, "False": False, "None": None,
             },
             "random": random,
